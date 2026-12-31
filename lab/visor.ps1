@@ -105,10 +105,27 @@ try {
   if ($p -notlike '*coredata-viewer.exe*') {
     Info 'El enlace breeze:// quedo roto al quitar el visor oficial; se repara reinstalando CoreData Viewer'
     $cd = @(Arp) | Where-Object { $_.DisplayName -eq 'CoreData Viewer' }
-    Check $sc 'la reparacion de CoreData Viewer termina bien' ((Msi "/fa $($cd.PSChildName)" 'v6-reparar.log') -eq 0)
+    Check $sc 'la reparacion de CoreData Viewer termina bien' ((Msi "/famus $($cd.PSChildName)" 'v6-reparar.log') -eq 0)
+    Info "Tras reparar (msiexec /famus): breeze:// -> '$(Proto)'"
+    if ((Proto) -notlike '*coredata-viewer.exe*') {
+      Info 'La reparacion no basto; se desinstala y se instala de nuevo CoreData Viewer'
+      [void](Msi "/x $($cd.PSChildName)" 'v6-quitar-cd.log'); [void](Msi "/i `"$V2Msi`"" 'v6-reinstalar-cd.log')
+    }
   }
   Check $sc 'al final el enlace breeze:// abre coredata-viewer.exe' ((Proto) -like '*CoreData Viewer\coredata-viewer.exe*') (Proto)
   Check $sc 'no queda la carpeta Breeze Viewer' (-not (Test-Path "$OLDDIR\*.exe"))
+
+  # ---------- V6b orden recomendado: quitar primero el visor oficial
+  $sc = 'V6b orden recomendado'
+  $cd = @(Arp) | Where-Object { $_.DisplayName -eq 'CoreData Viewer' }
+  [void](Msi "/x $($cd.PSChildName)" 'v6b-quitar-cd.log')
+  [void](Msi "/i `"$Oficial`"" 'v6b-oficial.log')
+  $of = @(Arp) | Where-Object { $_.DisplayName -like 'Breeze*' }
+  Check $sc 'se quita el visor oficial' ((Msi "/x $($of.PSChildName)" 'v6b-quitar-oficial.log') -eq 0)
+  Check $sc 'se instala CoreData Viewer' ((Msi "/i `"$V2Msi`"" 'v6b-instalar-cd.log') -eq 0)
+  $a = @(Arp)
+  Check $sc 'queda solo CoreData Viewer' ($a.Count -eq 1 -and $a[0].DisplayName -eq 'CoreData Viewer') (($a | ForEach-Object DisplayName) -join '; ')
+  Check $sc 'el enlace breeze:// abre coredata-viewer.exe' ((Proto) -like '*CoreData Viewer\coredata-viewer.exe*') (Proto)
 
   # ---------- V7 desinstalacion
   $sc = 'V7 desinstalacion'
