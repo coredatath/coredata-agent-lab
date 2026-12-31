@@ -126,8 +126,33 @@ rep("internal/heartbeat/handlers_user.go", '"tooltip", "Breeze Agent")', '"toolt
 rep("internal/promptkinds/notice.go", 'Title: "Breeze Agent", Body: "Remote session ended"', 'Title: "%s", Body: "Remote session ended"' % PRODUCT)
 rep("internal/userhelper/notify_prompt_windows.go", 'titleStr = "Breeze Agent"', 'titleStr = "%s"' % PRODUCT)
 
+# 6. Nombres de programas, servicios y tarea programada (solo identificadores de Windows)
+EXE = re.compile(r'breeze-(agent|watchdog|user-helper|backup|desktop-helper)\.exe')
+SVC = re.compile(r'(?<![A-Za-z0-9_])Breeze(Agent|Watchdog)(?![A-Za-z0-9_])')
+TASK = '\\Breeze\\AgentUserHelper'
+KEEP_SVC = {root / "internal/branding/branding.go"}   # nombre que se informa al servidor: no cambia
+counts = {"exe": 0, "svc": 0, "task": 0, "files": 0}
+for p in sorted(root.rglob("*")):
+    if not p.is_file() or p.suffix not in (".go", ".wxs", ".ps1", ".vbs", ".xml", ".cmd", ".json"):
+        continue
+    t = pending[p] if p in pending else p.read_bytes().decode("utf-8", errors="surrogateescape")
+    n, a = EXE.subn(lambda m: "coredata-%s.exe" % m.group(1), t)
+    b = 0
+    if p not in KEEP_SVC:
+        n, b = SVC.subn(lambda m: "CoreData" + m.group(1), n)
+    c = n.count(TASK); n = n.replace(TASK, '\\CoreData\\AgentUserHelper')
+    if p.suffix == ".ps1":
+        c += n.count('"\\Breeze\\"'); n = n.replace('"\\Breeze\\"', '"\\CoreData\\"')
+    if n != t:
+        pending[p] = n; counts["exe"] += a; counts["svc"] += b; counts["task"] += c; counts["files"] += 1
+for k, minimum in (("exe", 150), ("svc", 100), ("task", 10)):
+    if counts[k] < minimum:
+        errors.append(f"renombrado: solo {counts[k]} coincidencias de {k} (esperaba al menos {minimum})")
+rep("internal/remote/tools/services.go", "strings.EqualFold(name, branding.WatchdogServiceName)", 'strings.EqualFold(name, branding.Or("", "CoreDataWatchdog"))')
+print("renombrado:", counts)
+
 if errors:
     print("NO SE APLICO NADA. Breeze cambio estas partes:"); [print("  -", e) for e in errors]; sys.exit(1)
 for p, t in pending.items():
-    p.write_bytes(t.encode("utf-8"))
+    p.write_bytes(t.encode("utf-8", errors="surrogateescape"))
 print(f"OK: {len(pending)} archivos modificados")

@@ -50,14 +50,14 @@ jobs:
             @{ c='breeze-backup';      n='CoreData Backup Helper'; x=@() })
           foreach ($d in $defs) {
             $x = $d.x
-            & $winres simply --arch amd64 --no-suffix --icon icon.ico @x --file-version $v --product-version $v --product-name $d.n --file-description $d.n --copyright "Copyright (c) Coredata LLC and Breeze RMM contributors" --original-filename "$($d.c).exe" --out "..\cmd\$($d.c)\rsrc_windows_amd64.syso"
+            & $winres simply --arch amd64 --no-suffix --icon icon.ico @x --file-version $v --product-version $v --product-name $d.n --file-description $d.n --copyright "Copyright (c) Coredata LLC and Breeze RMM contributors" --original-filename "$($d.c -replace '^breeze','coredata').exe" --out "..\cmd\$($d.c)\rsrc_windows_amd64.syso"
             if ($LASTEXITCODE -ne 0) { throw "go-winres $($d.c)" }
           }
           Pop-Location
           Push-Location src
           foreach ($c in 'agent','backup','watchdog','user-helper') {
             $extra = @(); if ($c -eq 'user-helper') { $extra = @('--windowsgui') }
-            bash agent/scripts/build-edition.sh --edition self-host --component $c --goos windows --goarch amd64 --version $v @extra --out "$dist/breeze-$c.exe"
+            bash agent/scripts/build-edition.sh --edition self-host --component $c --goos windows --goarch amd64 --version $v @extra --out "$dist/coredata-$c.exe"
             if ($LASTEXITCODE -ne 0) { throw "build $c" }
           }
           Pop-Location
@@ -76,7 +76,7 @@ jobs:
           $d = (Resolve-Path dist).Path
           $p = $v.Split('.'); $next = "$($p[0]).$($p[1]).$([int]$p[2] + 1)"
           foreach ($ver in $v, $next) {
-            & src\agent\installer\build-msi.ps1 -Edition SelfHost -Version $ver -Manufacturer "Coredata LLC" -PackageDescription "CoreData Agent" -AgentExePath "$d\breeze-agent.exe" -BackupExePath "$d\breeze-backup.exe" -WatchdogExePath "$d\breeze-watchdog.exe" -UserHelperExePath "$d\breeze-user-helper.exe" -OutputPath "$d\coredata-$ver.msi"
+            & src\agent\installer\build-msi.ps1 -Edition SelfHost -Version $ver -Manufacturer "Coredata LLC" -PackageDescription "CoreData Agent" -AgentExePath "$d\coredata-agent.exe" -BackupExePath "$d\coredata-backup.exe" -WatchdogExePath "$d\coredata-watchdog.exe" -UserHelperExePath "$d\coredata-user-helper.exe" -OutputPath "$d\coredata-$ver.msi"
             if ($LASTEXITCODE -ne 0) { throw "build-msi $ver" }
           }
           "NEW_VER=$v" >> $env:GITHUB_ENV; "NEXT_VER=$next" >> $env:GITHUB_ENV
@@ -93,3 +93,50 @@ jobs:
           path: |
             out/**
           if-no-files-found: ignore
+
+  pruebas-go:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      NEW_TAG: v0.135.0
+      PKGS: ./internal/serviceinstall/... ./internal/selfuninstall/... ./internal/userhelpertask/... ./internal/updater/... ./internal/watchdog/... ./internal/winsvcinstall/... ./internal/watchdoginstall/... ./internal/sessionbroker/... ./internal/agentapp/... ./internal/remote/tools/... ./internal/isolation/... ./internal/branding/... ./internal/collectors/... ./cmd/breeze-watchdog/... ./installer/... ./service/...
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar codigo publico de Breeze
+        shell: pwsh
+        run: |
+          git config --global core.longpaths true
+          git clone --quiet -c core.autocrlf=false --depth 1 --branch $env:NEW_TAG https://github.com/LanternOps/breeze.git src
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: src/agent/go.mod
+          cache-dependency-path: src/agent/go.sum
+      - name: Pruebas de Breeze sin parche (referencia)
+        shell: bash
+        working-directory: src/agent
+        run: go test -count=1 $PKGS > ../../base.log 2>&1 || true
+      - name: Aplicar marca CoreData
+        shell: bash
+        run: python brand.py src
+      - name: Pruebas de Breeze con parche
+        shell: bash
+        working-directory: src/agent
+        run: go test -count=1 $PKGS > ../../marca.log 2>&1 || true
+      - name: Comparar
+        shell: bash
+        run: |
+          f() { grep -E "^\s*--- FAIL" "$1" | sed -E 's/ \(.*//; s/^ *//' | sort -u; }
+          f base.log > base.txt; f marca.log > marca.txt
+          echo "paquetes ok sin parche: $(grep -c '^ok' base.log)  con parche: $(grep -c '^ok' marca.log)"
+          echo "fallas sin parche: $(wc -l < base.txt)  con parche: $(wc -l < marca.txt)"
+          echo "== FALLAS NUEVAS CON EL PARCHE"; comm -13 base.txt marca.txt | tee nuevas.txt
+          echo "== NO COMPILAN CON EL PARCHE"; grep -E "\[build failed\]|\[setup failed\]" marca.log || true
+          { echo "## Pruebas Go de Breeze en Windows"; echo "Fallas nuevas con el parche: $(wc -l < nuevas.txt)"; echo '```'; cat nuevas.txt; echo '```'; } >> $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pruebas-go
+          path: |
+            base.log
+            marca.log
+            nuevas.txt

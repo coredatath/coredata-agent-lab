@@ -205,23 +205,23 @@ try {
   # config at startup exits right after SCM starts it.
   $running = $false
   for ($i = 0; $i -lt 12; $i++) {
-    $svc = Get-Service BreezeAgent -ErrorAction SilentlyContinue
+    $svc = Get-Service CoreDataAgent -ErrorAction SilentlyContinue
     if ($svc -and $svc.Status -eq 'Running') { $running = $true; break }
     if ($svc -and $svc.Status -eq 'Stopped') {
-      try { Start-Service BreezeAgent -ErrorAction Stop } catch { Log "starting BreezeAgent failed: $($_.Exception.Message)" }
+      try { Start-Service CoreDataAgent -ErrorAction Stop } catch { Log "starting CoreDataAgent failed: $($_.Exception.Message)" }
     }
     Start-Sleep -Seconds 5
   }
   if ($running) {
     Start-Sleep -Seconds 30
-    $svc = Get-Service BreezeAgent -ErrorAction SilentlyContinue
+    $svc = Get-Service CoreDataAgent -ErrorAction SilentlyContinue
     $running = [bool]($svc -and $svc.Status -eq 'Running')
   }
   if (-not $running) {
-    Log "BreezeAgent is NOT running after install ($($svc.Status)) - see C:\ProgramData\Breeze\logs and install.log; identity kept in cfg-backup"
+    Log "CoreDataAgent is NOT running after install ($($svc.Status)) - see C:\ProgramData\Breeze\logs and install.log; identity kept in cfg-backup"
     exit 1
   }
-  Log 'BreezeAgent running'
+  Log 'CoreDataAgent running'
   # The restored originals now live in the config dir again - remove the
   # staged secret copies rather than leaving credential material behind.
   Remove-Item -LiteralPath $bak -Recurse -Force -ErrorAction SilentlyContinue

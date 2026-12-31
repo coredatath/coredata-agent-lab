@@ -20,5 +20,7 @@ rep("missing required parameter (msi_url, msi_sha256, target_edition)", "missing
 i = s.index("  $hostedName = 'Breeze Agent'\n"); j = s.index("  }\n", s.index("  switch ($TargetEdition) {", i)) + 4
 s = s[:i] + "  $targetName = 'CoreData Agent'\n  $sourceName = 'Breeze Agent (Self-Hosted)'\n" + s[j:]
 rep("Where-Object { $_.DisplayName -like 'Breeze Agent*' }", "Where-Object { $_.DisplayName -like 'Breeze Agent*' -or $_.DisplayName -eq $targetName }")
+n = s.count("BreezeAgent"); assert n >= 6, n
+s = s.replace("BreezeAgent", "CoreDataAgent")
 pathlib.Path(sys.argv[2]).write_text(s, encoding="utf-8")
 print("ok", len(s.splitlines()), "lineas")
