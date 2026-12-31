@@ -141,3 +141,89 @@ jobs:
             base.log
             marca.log
             nuevas.txt
+  visor:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    env:
+      NEW_TAG: v0.135.0
+      OLD_TAG: v0.134.0
+      V1: 0.135.0
+      V2: 0.135.1
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar codigo publico de Breeze
+        shell: pwsh
+        run: |
+          git config --global core.longpaths true
+          git clone --quiet -c core.autocrlf=false --depth 1 --branch $env:NEW_TAG https://github.com/LanternOps/breeze.git src
+          if ($LASTEXITCODE -ne 0) { throw "clone" }
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.5
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: src/.node-version
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src/apps/viewer/src-tauri -> target
+      - name: Instalar dependencias del visor
+        shell: bash
+        working-directory: src
+        run: pnpm install --frozen-lockfile --filter "@breeze/viewer..."
+      - name: Crear claves de actualizacion de prueba
+        shell: bash
+        working-directory: src/apps/viewer
+        run: |
+          pnpm tauri signer generate -w "$RUNNER_TEMP/k1.key" -p "" --ci
+          pnpm tauri signer generate -w "$RUNNER_TEMP/k2.key" -p "" --ci
+      - name: Aplicar marca CoreData al visor
+        shell: bash
+        run: |
+          python brand_viewer.py src --pubkey "$(cat "$RUNNER_TEMP/k1.key.pub")" --endpoint http://127.0.0.1:8765/latest.json --lab-http
+          git -C src diff --stat
+      - name: Compilar visor (dos versiones)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          export TAURI_SIGNING_PRIVATE_KEY="$(cat "$RUNNER_TEMP/k1.key")"
+          export TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
+          for v in "$V1" "$V2"; do
+            python lab/setver.py src "$v"
+            ( cd src/apps/viewer && pnpm tauri build --target x86_64-pc-windows-msvc --bundles msi )
+            msi=$(ls src/apps/viewer/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*"$v"*.msi | head -1)
+            echo "instalador: $msi"
+            cp "$msi" "dist/coredata-viewer-$v.msi"
+          done
+          ls -la src/apps/viewer/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/ dist
+      - name: Empaquetar y firmar la actualizacion
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp "dist/coredata-viewer-$V2.msi" dist/coredata-viewer-windows.msi
+          python lab/mkupdate.py dist/coredata-viewer-windows.msi dist/coredata-viewer-windows.msi.zip
+          cd src/apps/viewer
+          pnpm tauri signer sign -f "$RUNNER_TEMP/k1.key" -p "" "$GITHUB_WORKSPACE/dist/coredata-viewer-windows.msi.zip"
+          cp "$GITHUB_WORKSPACE/dist/coredata-viewer-windows.msi.zip.sig" "$GITHUB_WORKSPACE/dist/ok.sig"
+          pnpm tauri signer sign -f "$RUNNER_TEMP/k2.key" -p "" "$GITHUB_WORKSPACE/dist/coredata-viewer-windows.msi.zip"
+          cp "$GITHUB_WORKSPACE/dist/coredata-viewer-windows.msi.zip.sig" "$GITHUB_WORKSPACE/dist/mala.sig"
+      - name: Descargar visor oficial de Breeze
+        shell: bash
+        run: gh release download "$OLD_TAG" -R LanternOps/breeze -p breeze-viewer-windows.msi -D dist
+      - name: Escenarios del visor en Windows real
+        shell: pwsh
+        run: |
+          $d = (Resolve-Path dist).Path
+          ./lab/visor.ps1 -V1Msi "$d\coredata-viewer-$env:V1.msi" -V2Msi "$d\coredata-viewer-$env:V2.msi" -V2Zip "$d\coredata-viewer-windows.msi.zip" -SigOk "$d\ok.sig" -SigBad "$d\mala.sig" -Oficial "$d\breeze-viewer-windows.msi" -V1 $env:V1 -V2 $env:V2
+      - name: Guardar registros
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visor
+          path: |
+            out/**
+          if-no-files-found: ignore
