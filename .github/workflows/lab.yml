@@ -99,6 +99,7 @@ jobs:
     timeout-minutes: 45
     env:
       NEW_TAG: v0.135.0
+      CGO_ENABLED: 0
       PKGS: ./internal/serviceinstall/... ./internal/selfuninstall/... ./internal/userhelpertask/... ./internal/updater/... ./internal/watchdog/... ./internal/winsvcinstall/... ./internal/watchdoginstall/... ./internal/sessionbroker/... ./internal/agentapp/... ./internal/remote/tools/... ./internal/isolation/... ./internal/branding/... ./internal/collectors/... ./cmd/breeze-watchdog/... ./installer/... ./service/...
     steps:
       - uses: actions/checkout@v4

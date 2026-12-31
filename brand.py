@@ -148,6 +148,18 @@ for p in sorted(root.rglob("*")):
 for k, minimum in (("exe", 150), ("svc", 100), ("task", 10)):
     if counts[k] < minimum:
         errors.append(f"renombrado: solo {counts[k]} coincidencias de {k} (esperaba al menos {minimum})")
+# 7. Nombres de proceso escritos sin ".exe" en codigo de Windows (listas que el actualizador cierra, rutas armadas)
+rep("internal/updater/restart_windows.go", '[]string{"breeze-helper", "breeze-agent", "breeze-user-helper", "breeze-viewer"}',
+    '[]string{"breeze-helper", "coredata-agent", "coredata-user-helper", "breeze-viewer"}')
+rep("internal/updater/restart_windows.go", 'processNames = append(processNames, "breeze-backup")', 'processNames = append(processNames, "coredata-backup")')
+rep("internal/updater/rollback_detached_script.go",
+    "'breeze-agent','breeze-helper','breeze-user-helper','breeze-desktop-helper','breeze-viewer','breeze-watchdog','breeze-backup'",
+    "'coredata-agent','breeze-helper','coredata-user-helper','coredata-desktop-helper','breeze-viewer','coredata-watchdog','coredata-backup'")
+WINNAME = 'map[bool]string{true: "coredata-%s", false: "breeze-%s"}[suffix == ".exe"]+suffix'
+rep("internal/heartbeat/rollback_component_versions.go", '"breeze-watchdog"+suffix', WINNAME % ("watchdog", "watchdog"))
+rep("internal/heartbeat/handlers_rollback_backend.go", '"breeze-backup"+suffix', WINNAME % ("backup", "backup"))
+rep("internal/heartbeat/handlers_rollback_backend.go", '"breeze-watchdog"+suffix', WINNAME % ("watchdog", "watchdog"))
+rep("internal/sessionbroker/broker.go", 'strings.Contains(filepath.Base(candidate), "breeze-desktop-helper")', 'strings.Contains(filepath.Base(candidate), "-desktop-helper")')
 rep("internal/remote/tools/services.go", "strings.EqualFold(name, branding.WatchdogServiceName)", 'strings.EqualFold(name, branding.Or("", "CoreDataWatchdog"))')
 print("renombrado:", counts)
 
