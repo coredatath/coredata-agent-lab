@@ -1,0 +1,95 @@
+name: lab
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    env:
+      NEW_TAG: v0.135.0
+      OLD_TAG: v0.134.0
+      BREEZE_BRAND_AGENT_DISPLAY_NAME: CoreData Agent
+      BREEZE_BRAND_AGENT_DESCRIPTION: CoreData managed endpoint agent
+      BREEZE_BRAND_WATCHDOG_DISPLAY_NAME: CoreData Watchdog
+      BREEZE_BRAND_WATCHDOG_DESCRIPTION: Monitors the CoreData agent
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar codigo publico de Breeze
+        shell: pwsh
+        run: |
+          git config --global core.longpaths true
+          git clone --quiet --depth 1 --branch $env:NEW_TAG https://github.com/LanternOps/breeze.git src
+          if ($LASTEXITCODE -ne 0) { throw "clone" }
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: src/agent/go.mod
+          cache-dependency-path: src/agent/go.sum
+      - name: Aplicar marca CoreData
+        shell: pwsh
+        run: |
+          python brand.py src
+          if ($LASTEXITCODE -ne 0) { throw "brand.py" }
+          git -C src diff --stat
+      - name: Compilar programas
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $v = $env:NEW_TAG.Substring(1)
+          $dist = (New-Item -ItemType Directory -Force dist).FullName -replace '\\','/'
+          go install github.com/tc-hib/go-winres@v0.3.3
+          $winres = "$env:USERPROFILE\go\bin\go-winres.exe"
+          Push-Location src\agent\resources
+          $defs = @(
+            @{ c='breeze-agent';       n='CoreData Agent';       x=@('--manifest','gui','--admin') },
+            @{ c='breeze-user-helper'; n='CoreData User Helper'; x=@('--manifest','gui') },
+            @{ c='breeze-watchdog';    n='CoreData Watchdog';    x=@() },
+            @{ c='breeze-backup';      n='CoreData Backup Helper'; x=@() })
+          foreach ($d in $defs) {
+            $x = $d.x
+            & $winres simply --arch amd64 --no-suffix --icon icon.ico @x --file-version $v --product-version $v --product-name $d.n --file-description $d.n --copyright "Copyright (c) Coredata LLC and Breeze RMM contributors" --original-filename "$($d.c).exe" --out "..\cmd\$($d.c)\rsrc_windows_amd64.syso"
+            if ($LASTEXITCODE -ne 0) { throw "go-winres $($d.c)" }
+          }
+          Pop-Location
+          Push-Location src
+          foreach ($c in 'agent','backup','watchdog','user-helper') {
+            $extra = @(); if ($c -eq 'user-helper') { $extra = @('--windowsgui') }
+            bash agent/scripts/build-edition.sh --edition self-host --component $c --goos windows --goarch amd64 --version $v @extra --out "$dist/breeze-$c.exe"
+            if ($LASTEXITCODE -ne 0) { throw "build $c" }
+          }
+          Pop-Location
+          Get-ChildItem dist | Format-Table Name, Length
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Crear instaladores CoreData
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          dotnet tool install --global wix | Out-Null
+          $env:PATH = "$env:USERPROFILE\.dotnet\tools;$env:PATH"
+          wix eula accept wix7
+          $v = $env:NEW_TAG.Substring(1)
+          $d = (Resolve-Path dist).Path
+          $p = $v.Split('.'); $next = "$($p[0]).$($p[1]).$([int]$p[2] + 1)"
+          foreach ($ver in $v, $next) {
+            & src\agent\installer\build-msi.ps1 -Edition SelfHost -Version $ver -Manufacturer "Coredata LLC" -PackageDescription "CoreData Agent" -AgentExePath "$d\breeze-agent.exe" -BackupExePath "$d\breeze-backup.exe" -WatchdogExePath "$d\breeze-watchdog.exe" -UserHelperExePath "$d\breeze-user-helper.exe" -OutputPath "$d\coredata-$ver.msi"
+            if ($LASTEXITCODE -ne 0) { throw "build-msi $ver" }
+          }
+          "NEW_VER=$v" >> $env:GITHUB_ENV; "NEXT_VER=$next" >> $env:GITHUB_ENV
+          Invoke-WebRequest -UseBasicParsing "https://github.com/LanternOps/breeze/releases/download/$env:OLD_TAG/breeze-agent.msi" -OutFile "$d\oficial.msi"
+          Get-ChildItem dist\*.msi | Format-Table Name, Length
+      - name: Escenarios en Windows real
+        shell: pwsh
+        run: ./lab/test.ps1 -Dist (Resolve-Path dist).Path -NewVer $env:NEW_VER -NextVer $env:NEXT_VER
+      - name: Guardar registros
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: registros
+          path: |
+            out/**
+          if-no-files-found: ignore
