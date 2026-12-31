@@ -64,19 +64,26 @@ function RunMigration($sc) {
   Copy-Item "$Dist\coredata-$NewVer.msi" "$work\breeze-agent.msi"
   $env:BREEZE_PARAM_MSI_URL = 'https://descarga.laboratorio.invalid/coredata.msi'
   $env:BREEZE_PARAM_MSI_SHA256 = (Get-FileHash "$work\breeze-agent.msi").Hash
+  & icacls.exe $work /setowner 'BUILTIN\Administrators' /T /C | Out-Null
+  # Windows PowerShell 5.1 lanzado desde pwsh 7 hereda rutas de modulos incompatibles; el agente real no pasa por pwsh.
+  $savedModulePath = $env:PSModulePath
+  $env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')
   $p = Start-Process powershell.exe -ArgumentList "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$PWD\migrar-a-coredata.ps1`"" -Wait -PassThru -RedirectStandardOutput "$out\$sc-etapa1.txt"
+  $env:PSModulePath = $savedModulePath
   Check $sc 'etapa 1 termina bien (codigo 0)' ($p.ExitCode -eq 0) $p.ExitCode
+  Write-Host (Get-Content "$out\$sc-etapa1.txt" -Raw)
   $done = $false
   for ($i = 0; $i -lt 150; $i++) {
     Start-Sleep 4
     $l = Get-Content "$work\migration.log" -Raw -ErrorAction SilentlyContinue
+    if (-not $l -and $i -gt 5) { break }
     if ($l -match 'edition migration complete|already installed') { $done = $true; break }
     if ($l -match 'FATAL|FAILED|NOT running|aborting|uninstall failed') { break }
   }
   Copy-Item "$work\migration.log" "$out\$sc-migration.log" -ErrorAction SilentlyContinue
   Copy-Item "$work\install.log" "$out\$sc-install.log" -ErrorAction SilentlyContinue
   Copy-Item "$work\uninstall.log" "$out\$sc-uninstall.log" -ErrorAction SilentlyContinue
-  Write-Host (Get-Content "$work\migration.log" -Raw)
+  Write-Host (Get-Content "$work\migration.log" -Raw -ErrorAction SilentlyContinue)
   Check $sc 'la migracion llega al final' $done
   Check $sc 'no quedan copias de credenciales en la carpeta de trabajo' (-not (Test-Path "$work\cfg-backup"))
 }
