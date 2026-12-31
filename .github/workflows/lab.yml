@@ -22,7 +22,7 @@ jobs:
         shell: pwsh
         run: |
           git config --global core.longpaths true
-          git clone --quiet --depth 1 --branch $env:NEW_TAG https://github.com/LanternOps/breeze.git src
+          git clone --quiet -c core.autocrlf=false --depth 1 --branch $env:NEW_TAG https://github.com/LanternOps/breeze.git src
           if ($LASTEXITCODE -ne 0) { throw "clone" }
       - uses: actions/setup-go@v5
         with:
