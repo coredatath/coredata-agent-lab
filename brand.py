@@ -5,7 +5,7 @@ Cada cambio exige encontrar su texto exacto: si Breeze lo movio, el script falla
 import re, sys, pathlib
 
 BRAND = "CoreData"                      # carpeta en Program Files y nombre corto en avisos
-PRODUCT = "CoreData Agent"              # nombre en Programas y titulos de avisos
+PRODUCT = "CoreData RMM"              # nombre en Programas y titulos de avisos
 UPGRADE_CODE = "{5AB04069-6E11-4824-A6E0-FF8227718F82}"   # permanente: identifica el linaje CoreData
 OLD_SELFHOST_CODE = "{787838E2-1A3E-4B61-8514-75DD922A6B1B}"
 

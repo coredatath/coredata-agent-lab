@@ -1,4 +1,4 @@
-# Migracion de 'Breeze Agent (Self-Hosted)' a 'CoreData Agent' (Windows).
+# Migracion de 'Breeze Agent (Self-Hosted)' a 'CoreData RMM' (Windows).
 # Generado desde el script oficial 'edition migration' de Breeze; no editar a mano.
 #
 # Switches an installed Breeze Agent between the self-hosted and hosted
@@ -247,7 +247,7 @@ try {
   $MsiSha = $MsiSha.Trim().ToUpperInvariant()
   if ($MsiSha -notmatch '^[0-9A-F]{64}$') { Log 'msi_sha256 must be 64 hex characters; aborting (nothing touched)'; exit 1 }
 
-  $targetName = 'CoreData Agent'
+  $targetName = 'CoreData RMM'
   $sourceName = 'Breeze Agent (Self-Hosted)'
 
   # Idempotence: if the target edition is already installed there is nothing

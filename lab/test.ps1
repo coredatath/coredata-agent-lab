@@ -45,7 +45,7 @@ metrics_interval_seconds: 30
 }
 function CommonNewChecks($sc, $ver) {
   $a = @(Arp)
-  Check $sc 'Programas muestra solo CoreData Agent' ($a.Count -eq 1 -and $a[0].DisplayName -eq 'CoreData Agent') (($a | ForEach-Object { "$($_.DisplayName) $($_.DisplayVersion)" }) -join '; ')
+  Check $sc 'Programas muestra solo CoreData RMM' ($a.Count -eq 1 -and $a[0].DisplayName -eq 'CoreData RMM') (($a | ForEach-Object { "$($_.DisplayName) $($_.DisplayVersion)" }) -join '; ')
   Check $sc "version $ver" ($a.Count -ge 1 -and $a[0].DisplayVersion -like "$ver*") $a[0].DisplayVersion
   Check $sc 'editor Coredata LLC' ($a.Count -ge 1 -and $a[0].Publisher -eq 'Coredata LLC') $a[0].Publisher
   foreach ($f in 'coredata-agent.exe', 'coredata-watchdog.exe', 'coredata-user-helper.exe', 'coredata-backup.exe') { Check $sc "existe CoreData\$f" (Test-Path "$NEW\$f") }
@@ -56,12 +56,12 @@ function CommonNewChecks($sc, $ver) {
   Check $sc 'servicio CoreDataAgent apunta a coredata-agent.exe' ($ag -and $ag.PathName -like "*\CoreData\coredata-agent.exe*") $ag.PathName
   Check $sc 'servicio CoreDataWatchdog apunta a coredata-watchdog.exe' ($wd -and $wd.PathName -like "*\CoreData\coredata-watchdog.exe*") $wd.PathName
   Check $sc 'no quedan servicios BreezeAgent ni BreezeWatchdog' (-not (Svc BreezeAgent) -and -not (Svc BreezeWatchdog))
-  Check $sc 'nombre visible del servicio = CoreData Agent' ($ag.DisplayName -eq 'CoreData Agent') $ag.DisplayName
-  Check $sc 'nombre visible del vigilante = CoreData Watchdog' ($wd.DisplayName -eq 'CoreData Watchdog') $wd.DisplayName
+  Check $sc 'nombre visible del servicio = CoreData RMM' ($ag.DisplayName -eq 'CoreData RMM') $ag.DisplayName
+  Check $sc 'nombre visible del vigilante = CoreData RMM Watchdog' ($wd.DisplayName -eq 'CoreData RMM Watchdog') $wd.DisplayName
   Check $sc 'tarea programada en \CoreData\ apunta a coredata-user-helper.exe' ((TaskExe) -like "*\CoreData\coredata-user-helper.exe*") (TaskExe)
   Check $sc 'no queda la tarea vieja en \Breeze\' ((TaskExe 'Breeze') -eq '') (TaskExe 'Breeze')
   $vi = (Get-Item "$NEW\coredata-agent.exe").VersionInfo
-  Check $sc 'propiedades del programa dicen CoreData' ($vi.ProductName -eq 'CoreData Agent') $vi.ProductName
+  Check $sc 'propiedades del programa dicen CoreData' ($vi.ProductName -eq 'CoreData RMM') $vi.ProductName
 }
 function RunMigration($sc) {
   $work = "$env:ProgramData\BreezeMigration"

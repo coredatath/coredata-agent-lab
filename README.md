@@ -1,4 +1,4 @@
-# Agente y visor CoreData
+# CoreData RMM: agente y visor
 
 Compila, prueba, firma y publica el agente y el visor de escritorio remoto de
 [Breeze RMM](https://github.com/lanternops/breeze) con marca CoreData, una vez por cada versión de Breeze.

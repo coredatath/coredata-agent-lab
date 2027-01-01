@@ -1,6 +1,6 @@
 // Cambia el titulo y el icono de la pestaña del panel Breeze, sin tocar el servidor.
 // Ruta del Worker: sos.coredata.pro/*
-const MARCA = "CoreData";
+const MARCA = "CoreData RMM";
 const ICONO = "https://raw.githubusercontent.com/coredatath/coredata-agent-lab/main/marca/favicon-180.png";
 
 export default {

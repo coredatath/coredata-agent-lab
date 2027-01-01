@@ -23,9 +23,9 @@ jobs:
     env:
       NEW_TAG: ${{ inputs.tag || 'v0.135.0' }}
       OLD_TAG: v0.134.0
-      BREEZE_BRAND_AGENT_DISPLAY_NAME: CoreData Agent
+      BREEZE_BRAND_AGENT_DISPLAY_NAME: CoreData RMM
       BREEZE_BRAND_AGENT_DESCRIPTION: CoreData managed endpoint agent
-      BREEZE_BRAND_WATCHDOG_DISPLAY_NAME: CoreData Watchdog
+      BREEZE_BRAND_WATCHDOG_DISPLAY_NAME: CoreData RMM Watchdog
       BREEZE_BRAND_WATCHDOG_DESCRIPTION: Monitors the CoreData agent
     steps:
       - uses: actions/checkout@v4
@@ -55,10 +55,10 @@ jobs:
           $winres = "$env:USERPROFILE\go\bin\go-winres.exe"
           Push-Location src\agent\resources
           $defs = @(
-            @{ c='breeze-agent';       n='CoreData Agent';       x=@('--manifest','gui','--admin') },
-            @{ c='breeze-user-helper'; n='CoreData User Helper'; x=@('--manifest','gui') },
-            @{ c='breeze-watchdog';    n='CoreData Watchdog';    x=@() },
-            @{ c='breeze-backup';      n='CoreData Backup Helper'; x=@() })
+            @{ c='breeze-agent';       n='CoreData RMM';       x=@('--manifest','gui','--admin') },
+            @{ c='breeze-user-helper'; n='CoreData RMM User Helper'; x=@('--manifest','gui') },
+            @{ c='breeze-watchdog';    n='CoreData RMM Watchdog';    x=@() },
+            @{ c='breeze-backup';      n='CoreData RMM Backup Helper'; x=@() })
           foreach ($d in $defs) {
             $x = $d.x
             & $winres simply --arch amd64 --no-suffix --icon icon.ico @x --file-version $v --product-version $v --product-name $d.n --file-description $d.n --copyright "Copyright (c) Coredata LLC and Breeze RMM contributors" --original-filename "$($d.c -replace '^breeze','coredata').exe" --out "..\cmd\$($d.c)\rsrc_windows_amd64.syso"
@@ -87,7 +87,7 @@ jobs:
           $d = (Resolve-Path dist).Path
           $p = $v.Split('.'); $next = "$($p[0]).$($p[1]).$([int]$p[2] + 1)"
           foreach ($ver in $v, $next) {
-            & src\agent\installer\build-msi.ps1 -Edition SelfHost -Version $ver -Manufacturer "Coredata LLC" -PackageDescription "CoreData Agent" -AgentExePath "$d\coredata-agent.exe" -BackupExePath "$d\coredata-backup.exe" -WatchdogExePath "$d\coredata-watchdog.exe" -UserHelperExePath "$d\coredata-user-helper.exe" -OutputPath "$d\coredata-$ver.msi"
+            & src\agent\installer\build-msi.ps1 -Edition SelfHost -Version $ver -Manufacturer "Coredata LLC" -PackageDescription "CoreData RMM" -AgentExePath "$d\coredata-agent.exe" -BackupExePath "$d\coredata-backup.exe" -WatchdogExePath "$d\coredata-watchdog.exe" -UserHelperExePath "$d\coredata-user-helper.exe" -OutputPath "$d\coredata-$ver.msi"
             if ($LASTEXITCODE -ne 0) { throw "build-msi $ver" }
           }
           "NEW_VER=$v" >> $env:GITHUB_ENV; "NEXT_VER=$next" >> $env:GITHUB_ENV
