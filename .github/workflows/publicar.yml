@@ -614,6 +614,7 @@ jobs:
         run: |
           python brand_viewer.py breeze --pubkey "$(cat "$RUNNER_TEMP/viewer.key.pub")" \
             --endpoint "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/latest.json"
+          ( cd breeze/apps/viewer && pnpm tauri icon "$GITHUB_WORKSPACE/marca/icono.png" )
 
       - name: Compilar visor
         shell: bash

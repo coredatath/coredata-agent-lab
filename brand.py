@@ -168,3 +168,8 @@ if errors:
 for p, t in pending.items():
     p.write_bytes(t.encode("utf-8", errors="surrogateescape"))
 print(f"OK: {len(pending)} archivos modificados")
+# Icono de los programas del agente (lo incrusta go-winres al compilar)
+_ico = pathlib.Path(__file__).resolve().parent / "marca" / "icono.ico"
+if _ico.is_file():
+    (root / "resources" / "icon.ico").write_bytes(_ico.read_bytes())
+    print("icono CoreData colocado en agent/resources/icon.ico")
