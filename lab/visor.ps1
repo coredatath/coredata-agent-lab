@@ -41,6 +41,13 @@ try {
   Check $sc 'propiedades del programa: nombre de producto CoreData Viewer' ($vi.ProductName -eq 'CoreData Viewer') "$($vi.ProductName) / $($vi.FileDescription) / $($vi.CompanyName)"
   Check $sc 'propiedades del programa sin la palabra Breeze' (-not ("$($vi.ProductName)$($vi.FileDescription)$($vi.CompanyName)$($vi.LegalCopyright)" -match 'Breeze')) "$($vi.LegalCopyright)"
   Check $sc 'el enlace breeze:// abre coredata-viewer.exe' ((Proto) -like '*CoreData Viewer\coredata-viewer.exe*') (Proto)
+  try {
+    Add-Type -AssemblyName System.Drawing
+    $ic = [System.Drawing.Icon]::ExtractAssociatedIcon($EXE)
+    $ic.ToBitmap().Save((Join-Path $out 'icono-visor.png'), [System.Drawing.Imaging.ImageFormat]::Png)
+    $px = $ic.ToBitmap().GetPixel(2, 2)
+    Check $sc 'el icono del programa es el de CoreData (fondo azul)' ($px.B -gt 200 -and $px.R -lt 80) "pixel R=$($px.R) G=$($px.G) B=$($px.B)"
+  } catch { Check $sc 'se pudo leer el icono del programa' $false $_.Exception.Message }
   $lnk = @(Get-ChildItem "$env:ProgramData\Microsoft\Windows\Start Menu\Programs", "$env:PUBLIC\Desktop" -Recurse -Filter '*.lnk' -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'Viewer' } | ForEach-Object Name)
   Check $sc 'los accesos directos se llaman CoreData Viewer' ($lnk.Count -ge 1 -and -not ($lnk -match 'Breeze')) ($lnk -join ',')
 

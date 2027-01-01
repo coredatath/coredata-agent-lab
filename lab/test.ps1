@@ -62,6 +62,13 @@ function CommonNewChecks($sc, $ver) {
   Check $sc 'no queda la tarea vieja en \Breeze\' ((TaskExe 'Breeze') -eq '') (TaskExe 'Breeze')
   $vi = (Get-Item "$NEW\coredata-agent.exe").VersionInfo
   Check $sc 'propiedades del programa dicen CoreData' ($vi.ProductName -eq 'CoreData RMM') $vi.ProductName
+  try {
+    Add-Type -AssemblyName System.Drawing
+    $ic = [System.Drawing.Icon]::ExtractAssociatedIcon("$NEW\coredata-agent.exe")
+    $ic.ToBitmap().Save((Join-Path $out 'icono-agente.png'), [System.Drawing.Imaging.ImageFormat]::Png)
+    $px = $ic.ToBitmap().GetPixel(2, 2)
+    Check $sc 'el icono del programa es el de CoreData (fondo azul)' ($px.B -gt 200 -and $px.R -lt 80) "pixel R=$($px.R) G=$($px.G) B=$($px.B)"
+  } catch { Check $sc 'se pudo leer el icono del programa' $false $_.Exception.Message }
 }
 function RunMigration($sc) {
   $work = "$env:ProgramData\BreezeMigration"
