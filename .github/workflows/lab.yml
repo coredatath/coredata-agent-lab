@@ -1,8 +1,19 @@
 name: lab
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Version de Breeze a probar (vX.Y.Z)'
+        required: false
+        type: string
+  workflow_call:
+    inputs:
+      tag:
+        required: false
+        type: string
   push:
     branches: [main]
+    paths: ['brand.py', 'brand_viewer.py', 'genmig.py', 'lab/**', '.github/workflows/lab.yml']
 permissions:
   contents: read
 jobs:
@@ -10,7 +21,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 50
     env:
-      NEW_TAG: v0.135.0
+      NEW_TAG: ${{ inputs.tag || 'v0.135.0' }}
       OLD_TAG: v0.134.0
       BREEZE_BRAND_AGENT_DISPLAY_NAME: CoreData Agent
       BREEZE_BRAND_AGENT_DESCRIPTION: CoreData managed endpoint agent
@@ -98,7 +109,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     env:
-      NEW_TAG: v0.135.0
+      NEW_TAG: ${{ inputs.tag || 'v0.135.0' }}
       CGO_ENABLED: 0
       PKGS: ./internal/serviceinstall/... ./internal/selfuninstall/... ./internal/userhelpertask/... ./internal/updater/... ./internal/watchdog/... ./internal/winsvcinstall/... ./internal/watchdoginstall/... ./internal/sessionbroker/... ./internal/agentapp/... ./internal/remote/tools/... ./internal/isolation/... ./internal/branding/... ./internal/collectors/... ./cmd/breeze-watchdog/... ./installer/... ./service/...
     steps:
@@ -145,10 +156,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 75
     env:
-      NEW_TAG: v0.135.0
+      NEW_TAG: ${{ inputs.tag || 'v0.135.0' }}
       OLD_TAG: v0.134.0
-      V1: 0.135.0
-      V2: 0.135.1
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -158,6 +167,12 @@ jobs:
           git config --global core.longpaths true
           git clone --quiet -c core.autocrlf=false --depth 1 --branch $env:NEW_TAG https://github.com/LanternOps/breeze.git src
           if ($LASTEXITCODE -ne 0) { throw "clone" }
+      - name: Versiones de prueba
+        shell: bash
+        run: |
+          v="${NEW_TAG#v}"; v="${v%%-*}"
+          echo "V1=$v" >> "$GITHUB_ENV"
+          echo "V2=${v%.*}.$(( ${v##*.} + 1 ))" >> "$GITHUB_ENV"
       - uses: pnpm/action-setup@v4
         with:
           version: 10.34.5

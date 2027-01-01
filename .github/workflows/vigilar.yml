@@ -1,0 +1,73 @@
+name: Vigilar versiones de Breeze
+
+# Cada dia mira si Breeze publico una version nueva. Si la hay, ensaya toda la
+# publicacion SIN firmar ni publicar nada y deja un aviso (issue) con el resultado.
+# La publicacion real siempre se lanza a mano desde "Publicar CoreData".
+on:
+  schedule:
+    - cron: '17 11 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  detectar:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      version: ${{ steps.d.outputs.version }}
+      nueva: ${{ steps.d.outputs.nueva }}
+    steps:
+      - id: d
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$(gh api repos/lanternops/breeze/releases/latest --jq .tag_name)"
+          v="${tag#v}"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          nueva=true
+          # ya publicada aqui, o ya avisada
+          if gh api "repos/${GITHUB_REPOSITORY}/releases/tags/v${v}" >/dev/null 2>&1; then nueva=false; fi
+          if [ "$(gh issue list -R "$GITHUB_REPOSITORY" --state all --search "\"Breeze ${v}\" in:title" --json number --jq length)" != "0" ]; then nueva=false; fi
+          # solo versiones completas (con agente), no las que solo traen servidor
+          kind="$(curl -fsSL "https://github.com/lanternops/breeze/releases/download/${tag}/release-artifact-manifest.json" | jq -r '.releaseKind // "full"')"
+          if [ "$kind" != "full" ]; then echo "version $v es solo de servidor ($kind)"; nueva=false; fi
+          echo "nueva=$nueva" >> "$GITHUB_OUTPUT"
+          echo "Ultima version de Breeze: $v (nueva para este repositorio: $nueva)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  ensayo:
+    needs: detectar
+    if: needs.detectar.outputs.nueva == 'true'
+    permissions:
+      contents: write
+      id-token: write
+    uses: ./.github/workflows/publicar.yml
+    with:
+      version: ${{ needs.detectar.outputs.version }}
+      platforms: windows
+      dry-run: true
+
+  avisar:
+    needs: [detectar, ensayo]
+    if: always() && needs.detectar.outputs.nueva == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.detectar.outputs.version }}
+          R: ${{ needs.ensayo.result }}
+        run: |
+          set -euo pipefail
+          url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ "$R" = "success" ]; then
+            body="El ensayo sin firma paso completo (parches, compilacion y laboratorio). Ya se puede lanzar **Publicar CoreData** con version ${V} y dry-run desmarcado. Detalle: ${url}"
+          else
+            body="El ensayo sin firma FALLO (${R}). Lo mas probable es que Breeze haya cambiado textos que los parches esperan, o que una prueba del laboratorio falle. No publicar hasta corregir. Detalle: ${url}"
+          fi
+          gh issue create -R "$GITHUB_REPOSITORY" --title "Breeze ${V}: ensayo ${R}" --body "$body"
